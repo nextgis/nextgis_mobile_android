@@ -46,17 +46,18 @@ import android.os.Looper
 import android.preference.PreferenceManager
 import android.provider.Settings
 import android.text.Html
-import android.text.SpannableString
 import android.text.TextUtils
 import android.text.method.LinkMovementMethod
-import android.text.util.Linkify
 import android.util.Log
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.RequiresApi
@@ -79,6 +80,7 @@ import com.nextgis.maplib.datasource.ngw.Connection.NGWResourceTypeRasterLayer
 import com.nextgis.maplib.datasource.ngw.Connection.NGWResourceTypeVectorLayer
 import com.nextgis.maplib.datasource.ngw.INGWResource
 import com.nextgis.maplib.datasource.ngw.LayerWithStyles
+import com.nextgis.maplib.datasource.ngw.Resource
 import com.nextgis.maplib.datasource.ngw.TokenContainer
 import com.nextgis.maplib.datasource.ngw.WebMap
 import com.nextgis.maplib.map.MapDrawable
@@ -109,6 +111,7 @@ import com.nextgis.maplibui.service.HTTPLoader
 import com.nextgis.maplibui.service.LayerFillService
 import com.nextgis.maplibui.service.TrackerService
 import com.nextgis.maplibui.service.TrackerService.BackgroundPermissionCallback
+import com.nextgis.maplibui.util.CheckState
 import com.nextgis.maplibui.util.ConstantsUI
 import com.nextgis.maplibui.util.ConstantsUI.KEY_BATTERY
 import com.nextgis.maplibui.util.ConstantsUI.KEY_TRACK_ACTION
@@ -177,6 +180,8 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
     //protected var mUrlWithProtocol: AtomicReference<String?> = AtomicReference<String?>()
     var isActivityVisible: Boolean = false
     var isLoaderCompelte = true
+
+    var mCheckState: MutableList<CheckState>?  = java.util.ArrayList<CheckState?>() as MutableList<CheckState>?
 
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1009,89 +1014,119 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
                                     }
                                     return@runAsync
                                 } else {
-                                    // start create
-                                    val writePerm = hasWritePerm(resourceResult.resource)
-                                    val type= (resourceResult.resource as INGWResource).type
-                                    val app = application as MainApplication
-                                    if (type == NGWResourceTypeVectorLayer){
-                                        runOnUiThread {
-                                            val layer = resourceResult.resource as LayerWithStyles
-                                            // create or connect to fill layer with features
-                                            val intent = Intent(this, LayerFillService::class.java)
-                                            intent.setAction(LayerFillService.ACTION_ADD_TASK)
-                                            intent.putExtra(LayerFillService.KEY_NAME, layer.getName())
-                                            intent.putExtra(LayerFillService.KEY_ACCOUNT, connection.getName())
-                                            intent.putExtra(LayerFillService.KEY_REMOTE_ID, layer.getRemoteId())
-                                            intent.putExtra(LayerFillService.KEY_LAYER_GROUP_ID, (app.map as MapDrawable).id) // mGroupLayer.getId())
-                                            intent.putExtra(LayerFillService.KEY_INPUT_TYPE, LayerFillService.NGW_LAYER)
-                                            intent.putExtra(LayerFillService.KEY_WRITE_PERM, writePerm)
 
-                                            if (layer.getFormCount() > 0) {
-                                                val path = NGWUtil.getFormUrl(connection.getURL(), layer.getFormId(0))
-                                                intent.putExtra(LayerFillService.KEY_URI, Uri.parse(path))
-                                                intent.putExtra(LayerFillService.KEY_INPUT_TYPE, LayerFillService.VECTOR_LAYER_WITH_FORM)
+                                    if (resourceResult.resource != null &&
+                                        resourceResult.resource is LayerWithStyles &&
+
+                                        ((resourceResult.resource as LayerWithStyles).formCount > 1 ||
+                                        (resourceResult.resource as LayerWithStyles).styleCount > 1)   ||
+
+                                        (
+                                                //(resourceResult.resource as LayerWithStyles).formCount == 1 &&
+                                                (resourceResult.resource as LayerWithStyles).styleCount == 1)
+
+                                        ){
+                                                        // has many forms and raster or  has raster and form
+                                            runOnUiThread {
+                                                mapFragment?.changeProgress(false, "")
+                                                showOptionsDialogForLayers(resourceResult.resource as LayerWithStyles, (resourceResult.resource as LayerWithStyles).forms, (resourceResult.resource as LayerWithStyles).styles)
                                             }
-                                            LayerFillProgressDialogFragment.startFill(intent)
-                                            mapFragment?.changeProgress(false, "")
                                         }
-                                    } else if (type == NGWResourceTypeRasterLayer){
+                                    else {
+                                        // start create
+                                        val writePerm = hasWritePerm(resourceResult.resource)
+                                        val type = (resourceResult.resource as INGWResource).type
+                                        val app = application as MainApplication
+                                        if (type == NGWResourceTypeVectorLayer) {
+                                            runOnUiThread {
+                                                val layer =resourceResult.resource as LayerWithStyles
+                                                // create or connect to fill layer with features
+                                                val intent = Intent(this, LayerFillService::class.java)
+                                                intent.setAction(LayerFillService.ACTION_ADD_TASK)
+                                                intent.putExtra(LayerFillService.KEY_NAME, layer.getName())
+                                                intent.putExtra(LayerFillService.KEY_ACCOUNT, connection.getName())
+                                                intent.putExtra(LayerFillService.KEY_REMOTE_ID,layer.getRemoteId())
+                                                intent.putExtra(LayerFillService.KEY_LAYER_GROUP_ID,(app.map as MapDrawable).id) // mGroupLayer.getId())
+                                                intent.putExtra(LayerFillService.KEY_INPUT_TYPE, LayerFillService.NGW_LAYER)
+                                                intent.putExtra(LayerFillService.KEY_WRITE_PERM, writePerm)
 
-                                        runOnUiThread {
-                                            //create raster
-                                            if (resourceResult.resource is LayerWithStyles) {
-                                                val layer = resourceResult.resource as LayerWithStyles
-                                                // get first style
-                                                //val connection = layer.getConnection()
-                                                // create tiles url
-                                                val layerURL = layer.getTMSUrl(0)
-
-                                                if (layerURL == null) {
-                                                    if (isActivityVisible)
-                                                        showSimpleOKAlert(this, getString(com.nextgis.maplib.R.string.error_layer_create))
-                                                    else
-                                                        showSimpleToast(this, getString(com.nextgis.maplib.R.string.error_layer_create))
-                                                    mapFragment?.changeProgress(false, "")
-                                                    return@runOnUiThread
+                                                if (layer.getFormCount() > 0) {
+                                                    val path = NGWUtil.getFormUrl(
+                                                        connection.getURL(),
+                                                        layer.getFormId(0)
+                                                    )
+                                                    intent.putExtra(
+                                                        LayerFillService.KEY_URI,
+                                                        Uri.parse(path)
+                                                    )
+                                                    intent.putExtra(
+                                                        LayerFillService.KEY_INPUT_TYPE,
+                                                        LayerFillService.VECTOR_LAYER_WITH_FORM
+                                                    )
                                                 }
-
-                                                //create layer
-                                                val layerName = layer.getName()
-
-                                                val newLayer: NGWRasterLayer
-                                                if (resourceResult.resource is WebMap) {
-                                                    val webmap = NGWWebMapLayerUI((app.map as MapDrawable).getContext(), (app.map as MapDrawable).createLayerStorage())
-                                                    webmap.setChildren((resourceResult.resource as WebMap).getChildren())
-                                                    newLayer = webmap
-                                                } else {
-                                                    newLayer = NGWRasterLayerUI((app.map as MapDrawable).getContext(), (app.map as MapDrawable).createLayerStorage())
-                                                    newLayer.getExtents().set(layer.getExtent())
-                                                }
-
-                                                newLayer.setName(layerName)
-                                                newLayer.setRemoteId(layer.getRemoteId())
-                                                newLayer.setURL(layerURL)
-                                                newLayer.setTMSType(GeoConstants.TMSTYPE_OSM)
-                                                newLayer.setVisible(true)
-                                                newLayer.setAccountName(connection.getName())
-                                                newLayer.setMinZoom(GeoConstants.DEFAULT_MIN_ZOOM.toFloat())
-                                                newLayer.setMaxZoom(GeoConstants.DEFAULT_MAX_ZOOM.toFloat())
-
-                                                (app.map as MapDrawable).addLayer(newLayer)
-                                                (app.map as MapDrawable).save()
-
-                                                if (isActivityVisible)
-                                                    refreshLayersFrarmentNew()
-
+                                                LayerFillProgressDialogFragment.startFill(intent)
                                                 mapFragment?.changeProgress(false, "")
                                             }
+                                        } else if (type == NGWResourceTypeRasterLayer) {
+
+                                            runOnUiThread {
+                                                //create raster
+                                                if (resourceResult.resource is LayerWithStyles) {
+                                                    val layer =
+                                                        resourceResult.resource as LayerWithStyles
+                                                    // get first style
+                                                    //val connection = layer.getConnection()
+                                                    // create tiles url
+                                                    val layerURL = layer.getTMSUrl(0)
+
+                                                    if (layerURL == null) {
+                                                        if (isActivityVisible)
+                                                            showSimpleOKAlert(this, getString(com.nextgis.maplib.R.string.error_layer_create))
+                                                        else
+                                                            showSimpleToast(this, getString(com.nextgis.maplib.R.string.error_layer_create))
+                                                        mapFragment?.changeProgress(false, "")
+                                                        return@runOnUiThread
+                                                    }
+
+                                                    //create layer
+                                                    val layerName = layer.getName()
+
+                                                    val newLayer: NGWRasterLayer
+                                                    if (resourceResult.resource is WebMap) {
+                                                        val webmap = NGWWebMapLayerUI((app.map as MapDrawable).getContext(), (app.map as MapDrawable).createLayerStorage())
+                                                        webmap.setChildren((resourceResult.resource as WebMap).getChildren())
+                                                        newLayer = webmap
+                                                    } else {
+                                                        newLayer = NGWRasterLayerUI((app.map as MapDrawable).getContext(), (app.map as MapDrawable).createLayerStorage())
+                                                        newLayer.getExtents().set(layer.getExtent())
+                                                    }
+
+                                                    newLayer.setName(layerName)
+                                                    newLayer.setRemoteId(layer.getRemoteId())
+                                                    newLayer.setURL(layerURL)
+                                                    newLayer.setTMSType(GeoConstants.TMSTYPE_OSM)
+                                                    newLayer.setVisible(true)
+                                                    newLayer.setAccountName(connection.getName())
+                                                    newLayer.setMinZoom(GeoConstants.DEFAULT_MIN_ZOOM.toFloat())
+                                                    newLayer.setMaxZoom(GeoConstants.DEFAULT_MAX_ZOOM.toFloat())
+
+                                                    (app.map as MapDrawable).addLayer(newLayer)
+                                                    (app.map as MapDrawable).save()
+
+                                                    if (isActivityVisible)
+                                                        refreshLayersFrarmentNew()
+
+                                                    mapFragment?.changeProgress(false, "")
+                                                }
+                                            }
+                                        } else {
+                                            if (isActivityVisible)
+                                                showSimpleOKAlert(this, getString(R.string.unsupported_res_type))
+                                            else
+                                                showSimpleToast(this, getString(R.string.unsupported_res_type))
                                         }
-                                    } else {
-                                        if (isActivityVisible)
-                                            showSimpleOKAlert(this, getString(R.string.unsupported_res_type) )
-                                        else
-                                            showSimpleToast(this, getString(R.string.unsupported_res_type))
+                                        mapFragment?.changeProgress(false, "")
                                     }
-                                    mapFragment?.changeProgress(false, "")
                                 }
                             } else {
                                 runOnUiThread {
@@ -1145,6 +1180,191 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
         }
     }
 
+    private fun showOptionsDialogForLayers(layerWithStyles: LayerWithStyles, forms: Map<Long, String>, rasters: Map<Long, String>) {
+        val activity = this
+        if (rasters.isEmpty() && forms.isEmpty()) return
+
+        val rasterEntries = rasters.entries.toList()
+        val formEntries = forms.entries.toList()
+
+        val density = activity.resources.displayMetrics.density
+        val pad = (16 * density).toInt()
+
+        val content = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+
+        val scroll = ScrollView(activity).apply {
+            addView(content, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+
+        if (rasterEntries.size > 0)
+            content.addView(TextView(activity).apply {
+                setText(com.nextgis.maplibui.R.string.raster_title)
+                textSize = 16f
+                setPadding(pad, pad, pad, pad / 2)
+            })
+
+        val rasterChecks = rasterEntries.mapIndexed { i, e ->
+            CheckBox(activity).apply {
+                text = e.value
+                setPadding(pad, pad / 2, pad, pad / 2)
+            }.also {
+                content.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+        }
+
+        var selectedForm = 0
+        var  vectorCheckBox : CheckBox? = null
+        var isVectorLayerBeh = false;
+
+        if (forms.size < 2 ) { // one form - o no forms - need 1 item to add vectorLayer
+            isVectorLayerBeh = true
+            content.addView(TextView(activity).apply {
+                setText(com.nextgis.maplibui.R.string.forms_vector_layer)
+                textSize = 16f
+                setPadding(pad, pad, pad, pad / 2)
+            })
+
+            val cb = CheckBox(activity).apply {
+                text = getText(com.nextgis.maplibui.R.string.forms_vector_layer)
+                isChecked = true
+                setPadding(pad, pad / 2, pad, pad / 2)
+            }.also {
+                content.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+            vectorCheckBox = cb;
+        } else {
+            content.addView(TextView(activity).apply {
+                setText(com.nextgis.maplibui.R.string.forms_title)
+                textSize = 16f
+                setPadding(pad, pad, pad, pad / 2)
+            })
+
+
+            val formButtons = mutableListOf<RadioButton>()
+            formEntries.forEachIndexed { i, e ->
+                val rb = RadioButton(activity).apply {
+                    text = e.value
+                    setPadding(pad, pad / 2, pad, pad / 2)
+                }
+                rb.setOnClickListener {
+                    if (selectedForm == i) {
+                        rb.isChecked = false
+                        selectedForm = -1
+                    } else {
+                        formButtons.forEachIndexed { j, other -> other.isChecked = (j == i) }
+                        selectedForm = i
+                    }
+                }
+                formButtons.add(rb)
+                content.addView(rb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+            formButtons.get(0)?.isChecked = true;
+        }
+
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.action_add_by_url)
+            .setView(scroll)
+            .setPositiveButton(com.nextgis.maplibui.R.string.ok) { _, _ ->
+                val rasterResult: Map<Long, String> = rasterEntries
+                    .filterIndexed { i, _ -> rasterChecks[i].isChecked }
+                    .associate { it.key to it.value }
+
+                if (rasterResult.size > 0) {
+                    val app = application as MainApplication
+                    val mGroupLayer = (app.map as MapDrawable);
+
+                    for ((key, value) in rasterResult) {
+                        addRasterLayer(layerWithStyles, key, value);
+                    }
+                    mGroupLayer.save()
+                }
+
+                val formResult: Map.Entry<Long, String>? = formEntries.getOrNull(selectedForm)
+                if (isVectorLayerBeh && vectorCheckBox!!.isChecked){
+                    addVectorLayer(layerWithStyles, -1)
+                } else
+                    if (formResult != null)
+                        addVectorLayer(layerWithStyles, formResult.key)
+
+                if (rasterResult.isEmpty() && formResult == null) {
+                    return@setPositiveButton // no choose
+                }
+
+            }
+            .setNegativeButton(com.nextgis.maplibui.R.string.cancel, null)
+            .show()
+    }
+
+    fun addRasterLayer(layerWithStyles: LayerWithStyles, key: Long, name : String){
+
+        val app = application as MainApplication
+        val mGroupLayer = (app.map as MapDrawable);
+
+            //create layer
+        val newLayer: NGWRasterLayer
+        if (layerWithStyles is WebMap) {
+            val webmap =
+                NGWWebMapLayerUI(mGroupLayer.getContext(), mGroupLayer.createLayerStorage())
+            webmap.setChildren((layerWithStyles as WebMap).getChildren())
+            newLayer = webmap
+        } else {
+            newLayer = NGWRasterLayerUI(mGroupLayer.getContext(), mGroupLayer.createLayerStorage())
+            newLayer.getExtents().set(layerWithStyles.getExtent())
+        }
+
+        // create tiles url
+        val layerURL: String? = layerWithStyles.getTMSUrlByRemoteId(key)
+
+        newLayer.setName(name)
+        newLayer.setRemoteId(key)
+        newLayer.setURL(layerURL)
+        newLayer.setTMSType(GeoConstants.TMSTYPE_OSM)
+        newLayer.setVisible(true)
+        newLayer.setAccountName(layerWithStyles.connection.getName())
+        newLayer.setMinZoom(GeoConstants.DEFAULT_MIN_ZOOM.toFloat())
+        newLayer.setMaxZoom(GeoConstants.DEFAULT_MAX_ZOOM.toFloat())
+        mGroupLayer.addLayer(newLayer)
+
+    }
+
+    fun addVectorLayer(layerWithStyles: LayerWithStyles, choosedkey: Long){
+
+        var key = choosedkey
+
+        val app = application as MainApplication
+        val mGroupLayer = (app.map as MapDrawable);
+
+        val writePerm = hasWritePerm(layerWithStyles as Resource)
+                // get connection for url
+        val connection = layerWithStyles.getConnection()
+
+
+        // create or connect to fill layer with features
+        val intent = Intent(this, LayerFillService::class.java)
+        intent.setAction(LayerFillService.ACTION_ADD_TASK)
+        intent.putExtra(LayerFillService.KEY_NAME, layerWithStyles.getName())
+        intent.putExtra(LayerFillService.KEY_ACCOUNT, connection.getName())
+        intent.putExtra(LayerFillService.KEY_REMOTE_ID, layerWithStyles.getRemoteId())
+        intent.putExtra(LayerFillService.KEY_LAYER_GROUP_ID, mGroupLayer.getId())
+        intent.putExtra(LayerFillService.KEY_INPUT_TYPE, LayerFillService.NGW_LAYER)
+        intent.putExtra(LayerFillService.KEY_WRITE_PERM, writePerm)
+
+        val downloadNewJsonForm = true
+
+        if (key == -1L)
+            key = layerWithStyles.getFormId(0)
+
+        if (key > -1) {
+            val path = NGWUtil.getFormUrlJSONType(connection.getURL(), key)
+            intent.putExtra(LayerFillService.KEY_URI, Uri.parse(path))
+            intent.putExtra(
+                LayerFillService.KEY_INPUT_TYPE,
+                LayerFillService.VECTOR_LAYER_WITH_FORM
+            )
+            intent.putExtra(LayerFillService.KEY_USE_JSON_FORM_DIRECT_DOWNLOAD, downloadNewJsonForm)
+        }
+        LayerFillProgressDialogFragment.startFill(intent)
+    }
 
     data class NextgisUrlParts(
         val host: String,
@@ -1152,26 +1372,26 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
     )
 
     fun parseNextgisUrl(url: String): Result<NextgisUrlParts> {
-        // Регулярка: https://<поддомен>.nextgis.<любой_домен>/resource/<id>
+        // regular : https://<subdomen>.nextgis.<any_domen>/resource/<id>
         val regex = Regex(
             """^https://([a-zA-Z0-9-]+)\.nextgis\.([a-zA-Z0-9-]+)(?:/resource/([a-zA-Z0-9-]+))?$"""
         )
 
         val match = regex.matchEntire(url.trim()) ?: return Result.failure(IllegalArgumentException(
-            "Неверный формат URL"))
+            "wrong url format"))
 
         val subdomain = match.groupValues[1]
         val tld = match.groupValues[2]
         val resourceId = match.groupValues[3]
 
         if (resourceId.isBlank()) {
-            return Result.failure(IllegalArgumentException("URL не содержит /resource/yyyy"))
+            return Result.failure(IllegalArgumentException("URL not contains  /resource/yyyy"))
         }
 
         val fullHost = "$subdomain.nextgis.$tld"
 
         if (url.contains("/resource/$resourceId/") || url.endsWith("/resource/$resourceId/")) {
-            return Result.failure(IllegalArgumentException("URL содержит лишний путь после resource/yyyy"))
+            return Result.failure(IllegalArgumentException("URL has odd path after resource/yyyy"))
         }
 
         return Result.success(NextgisUrlParts(fullHost, resourceId))
