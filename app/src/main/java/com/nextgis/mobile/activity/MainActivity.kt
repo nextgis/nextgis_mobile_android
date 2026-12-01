@@ -1193,7 +1193,13 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
         val content = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
 
         val scroll = ScrollView(activity).apply {
-            addView(content, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(
+                content,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
         }
 
         if (rasterEntries.size > 0)
@@ -1208,58 +1214,83 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
                 text = e.value
                 setPadding(pad, pad / 2, pad, pad / 2)
             }.also {
-                content.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                content.addView(
+                    it,
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    )
+                )
             }
         }
 
         var selectedForm = 0
-        var  vectorCheckBox : CheckBox? = null
+        var vectorCheckBox: CheckBox? = null
         var isVectorLayerBeh = false;
 
-        if (forms.size < 2 ) { // one form - o no forms - need 1 item to add vectorLayer
-            isVectorLayerBeh = true
-            content.addView(TextView(activity).apply {
-                setText(com.nextgis.maplibui.R.string.forms_vector_layer)
-                textSize = 16f
-                setPadding(pad, pad, pad, pad / 2)
-            })
 
-            val cb = CheckBox(activity).apply {
-                text = getText(com.nextgis.maplibui.R.string.forms_vector_layer)
-                isChecked = true
-                setPadding(pad, pad / 2, pad, pad / 2)
-            }.also {
-                content.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            }
-            vectorCheckBox = cb;
-        } else {
-            content.addView(TextView(activity).apply {
-                setText(com.nextgis.maplibui.R.string.forms_title)
-                textSize = 16f
-                setPadding(pad, pad, pad, pad / 2)
-            })
+        val vectorType = NGWResourceTypeVectorLayer or Connection.NGWResourceTypeVectorLayerStyle
+        if (0 != (vectorType and layerWithStyles.type))
+        {
 
+            if (forms.size < 2) { // one form - o no forms - need 1 item to add vectorLayer
+                isVectorLayerBeh = true
+                content.addView(TextView(activity).apply {
+                    setText(com.nextgis.maplibui.R.string.forms_vector_layer)
+                    textSize = 16f
+                    setPadding(pad, pad, pad, pad / 2)
+                })
 
-            val formButtons = mutableListOf<RadioButton>()
-            formEntries.forEachIndexed { i, e ->
-                val rb = RadioButton(activity).apply {
-                    text = e.value
+                val cb = CheckBox(activity).apply {
+                    text = getText(com.nextgis.maplibui.R.string.forms_vector_layer)
+                    isChecked = true
                     setPadding(pad, pad / 2, pad, pad / 2)
+                }.also {
+                    content.addView(
+                        it,
+                        LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT
+                        )
+                    )
                 }
-                rb.setOnClickListener {
-                    if (selectedForm == i) {
-                        rb.isChecked = false
-                        selectedForm = -1
-                    } else {
-                        formButtons.forEachIndexed { j, other -> other.isChecked = (j == i) }
-                        selectedForm = i
+                vectorCheckBox = cb;
+            } else {
+                content.addView(TextView(activity).apply {
+                    setText(com.nextgis.maplibui.R.string.forms_title)
+                    textSize = 16f
+                    setPadding(pad, pad, pad, pad / 2)
+                })
+
+
+                val formButtons = mutableListOf<RadioButton>()
+                formEntries.forEachIndexed { i, e ->
+                    val rb = RadioButton(activity).apply {
+                        text = e.value
+                        setPadding(pad, pad / 2, pad, pad / 2)
                     }
+                    rb.setOnClickListener {
+                        if (selectedForm == i) {
+                            rb.isChecked = false
+                            selectedForm = -1
+                        } else {
+                            formButtons.forEachIndexed { j, other -> other.isChecked = (j == i) }
+                            selectedForm = i
+                        }
+                    }
+                    formButtons.add(rb)
+                    content.addView(
+                        rb,
+                        LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT
+                        )
+                    )
                 }
-                formButtons.add(rb)
-                content.addView(rb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                formButtons.get(0)?.isChecked = true;
             }
-            formButtons.get(0)?.isChecked = true;
-        }
+
+    }
 
         AlertDialog.Builder(activity)
             .setTitle(R.string.action_add_by_url)
