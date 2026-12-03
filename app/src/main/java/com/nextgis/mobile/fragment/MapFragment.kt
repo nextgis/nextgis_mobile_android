@@ -3119,9 +3119,9 @@ public class MapFragment
     }
 
 
-    fun addLocalVectorLayerWithForm(uri: Uri?) {
+    fun addLocalVectorLayerWithForm(uri: Uri?, isNewFormJsonOpened: Boolean?) {
         if (null != mMapRef.get()) {
-            mMapRef.get()!!.addLocalVectorLayerWithForm(uri)
+            mMapRef.get()!!.addLocalVectorLayerWithForm(uri, isNewFormJsonOpened)
         }
     }
 

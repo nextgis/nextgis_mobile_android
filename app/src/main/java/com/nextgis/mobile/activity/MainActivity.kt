@@ -1464,9 +1464,15 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
                         mapFragment!!.addLocalVectorLayer(uri)
                     }
                 } else if (fileName.lowercase(Locale.getDefault())
-                        .endsWith("ngfp")){ //create local vector layer with form
+                        .endsWith(".ngfp") ||
+                    fileName.lowercase(Locale.getDefault())
+                        .endsWith(".json")
+                    ){ //create local vector layer with form
+
                     if (null != mapFragment) {
-                        mapFragment!!.addLocalVectorLayerWithForm(uri)
+
+                        mapFragment!!.addLocalVectorLayerWithForm(uri, fileName.lowercase(Locale.getDefault()).endsWith(".json"))
+
                     }
                 } else {
                     Toast.makeText(
