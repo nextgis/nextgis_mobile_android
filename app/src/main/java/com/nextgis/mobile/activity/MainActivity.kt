@@ -1029,7 +1029,8 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
                                                         // has many forms and raster or  has raster and form
                                             runOnUiThread {
                                                 mapFragment?.changeProgress(false, "")
-                                                showOptionsDialogForLayers(resourceResult.resource as LayerWithStyles, (resourceResult.resource as LayerWithStyles).forms, (resourceResult.resource as LayerWithStyles).styles)
+                                                showOptionsDialogForLayers(resourceResult.resource as LayerWithStyles,
+                                                    (resourceResult.resource as LayerWithStyles).forms, (resourceResult.resource as LayerWithStyles).styles)
                                             }
                                         }
                                     else {
@@ -1180,7 +1181,8 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
         }
     }
 
-    private fun showOptionsDialogForLayers(layerWithStyles: LayerWithStyles, forms: Map<Long, String>, rasters: Map<Long, String>) {
+    private fun showOptionsDialogForLayers(layerWithStyles: LayerWithStyles, forms: Map<Long, LayerWithStyles.RasterElement>,
+                                           rasters: Map<Long, LayerWithStyles.RasterElement>) {
         val activity = this
         if (rasters.isEmpty() && forms.isEmpty()) return
 
@@ -1211,7 +1213,7 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
 
         val rasterChecks = rasterEntries.mapIndexed { i, e ->
             CheckBox(activity).apply {
-                text = e.value
+                text = e.value.resName
                 setPadding(pad, pad / 2, pad, pad / 2)
             }.also {
                 content.addView(
@@ -1246,13 +1248,7 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
                     isChecked = true
                     setPadding(pad, pad / 2, pad, pad / 2)
                 }.also {
-                    content.addView(
-                        it,
-                        LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT
-                        )
-                    )
+                    content.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                 }
                 vectorCheckBox = cb;
             } else {
@@ -1266,7 +1262,7 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
                 val formButtons = mutableListOf<RadioButton>()
                 formEntries.forEachIndexed { i, e ->
                     val rb = RadioButton(activity).apply {
-                        text = e.value
+                        text = e.value.resName
                         setPadding(pad, pad / 2, pad, pad / 2)
                     }
                     rb.setOnClickListener {
@@ -1298,7 +1294,7 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
             .setPositiveButton(com.nextgis.maplibui.R.string.ok) { _, _ ->
                 val rasterResult: Map<Long, String> = rasterEntries
                     .filterIndexed { i, _ -> rasterChecks[i].isChecked }
-                    .associate { it.key to it.value }
+                    .associate { it.key to it.value.resName }
 
                 if (rasterResult.size > 0) {
                     val app = application as MainApplication
@@ -1310,7 +1306,7 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
                     mGroupLayer.save()
                 }
 
-                val formResult: Map.Entry<Long, String>? = formEntries.getOrNull(selectedForm)
+                val formResult: Map.Entry<Long, LayerWithStyles.RasterElement>? = formEntries.getOrNull(selectedForm)
                 if (isVectorLayerBeh && vectorCheckBox!!.isChecked){
                     addVectorLayer(layerWithStyles, -1)
                 } else
@@ -1450,15 +1446,15 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
                 )
                 //check the file type from extension
                 val fileName = FileUtil.getFileNameByUri(this, uri, "")
-                if (fileName.lowercase(Locale.getDefault()).endsWith("mbtiles") ||
-                    fileName.lowercase(Locale.getDefault()).endsWith("ngrc") ||
-                    fileName.lowercase(Locale.getDefault()).endsWith("zip")
+                if (fileName.lowercase(Locale.getDefault()).endsWith(".mbtiles") ||
+                    fileName.lowercase(Locale.getDefault()).endsWith(".ngrc") ||
+                    fileName.lowercase(Locale.getDefault()).endsWith(".zip")
                 ) { //create local tile layer
                     if (null != mapFragment) {
                         mapFragment!!.addLocalTMSLayer(uri)
                     }
                 } else if (fileName.lowercase(Locale.getDefault())
-                        .endsWith("geojson")
+                        .endsWith(".geojson")
                 ) { //create local vector layer
                     if (null != mapFragment) {
                         mapFragment!!.addLocalVectorLayer(uri)
