@@ -23,5 +23,6 @@
 
 include ':app', ':maplib', ':maplibui'
 include ':wizardpager'
+include ':gdal'
 include ':easypicker-module'
 project(':easypicker-module').projectDir = new File(rootDir, 'easypicker/easypicker')

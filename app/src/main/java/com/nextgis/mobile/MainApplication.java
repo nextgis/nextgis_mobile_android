@@ -23,6 +23,8 @@
 
 package com.nextgis.mobile;
 
+import static androidx.core.util.AtomicFileKt.writeText;
+
 import android.app.Activity;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -41,12 +43,14 @@ import com.google.android.gms.analytics.GoogleAnalytics;
 import com.google.android.gms.analytics.HitBuilders;
 import com.google.android.gms.analytics.StandardExceptionParser;
 import com.google.android.gms.analytics.Tracker;
+import com.hypertrack.hyperlog.HyperLog;
 import com.nextgis.maplib.api.ILayer;
 import com.nextgis.maplib.datasource.Field;
 import com.nextgis.maplib.datasource.GeoEnvelope;
 import com.nextgis.maplib.map.LayerGroup;
 import com.nextgis.maplib.map.MapBase;
 import com.nextgis.maplib.map.VectorLayer;
+import com.nextgis.maplib.service.TileServer;
 import com.nextgis.maplib.util.Constants;
 import com.nextgis.maplib.util.GeoConstants;
 import com.nextgis.maplib.util.NGException;
@@ -65,7 +69,11 @@ import com.nextgis.mobile.activity.SettingsActivity;
 import com.nextgis.mobile.util.Logger;
 import com.nextgis.mobile.util.OfflineSyncIntentService;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -82,7 +90,14 @@ import static com.nextgis.mobile.util.AppSettingsConstants.AUTHORITY;
 import static com.nextgis.mobile.util.AppSettingsConstants.KEY_PREF_APP_VERSION;
 import static com.nextgis.mobile.util.AppSettingsConstants.KEY_PREF_GA;
 
+import static io.sentry.util.FileUtils.readText;
+
 import androidx.core.app.NotificationCompat;
+
+import org.gdal.gdal.gdal;
+import org.gdal.osr.osr;
+
+import fi.iki.elonen.NanoHTTPD;
 
 /**
  * Main application class
@@ -98,7 +113,7 @@ public class MainApplication extends GISApplication
 
     private Tracker mTracker;
 
-
+    TileServer server =null;
 
     @Override
     public void onCreate() {
@@ -126,14 +141,71 @@ public class MainApplication extends GISApplication
         setExceptionHandler();
 
         super.onCreate();
+
         updateFromOldVersion();
         NGWUtil.NGUA = "ng_mobile";
         NGWUtil.UUID = TrackerService.getUid(this);
+
+        try {
+            server = new TileServer(8080, this);
+            server.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false);
+        } catch ( Exception ex){
+            Log.e(TAG, ex.getMessage());
+        }
+
+        System.loadLibrary("gdal");
+        System.loadLibrary("gdalalljni");
+
+        gdal.AllRegister();
+
+        initProj(this);
+
+        String version = gdal.VersionInfo();
+        Log.d("GDAL", "GDAL version: " + version);
+
+        try {
+            org.gdal.osr.SpatialReference srs = new org.gdal.osr.SpatialReference();
+            int rc = srs.ImportFromEPSG(3857);
+            Log.d("GDAL", "EPSG 3857 rc=" + rc + " err=" + gdal.GetLastErrorMsg());
+        } catch (Exception ex){
+            Log.d("GDAL", "exception" + ex.getMessage());
+            Log.d("GDAL", "exception" + " err=" + gdal.GetLastErrorMsg());
+        }
+    }
+
+    public static void initProj(Context ctx) {
+
+        try {
+            File dir = new File(ctx.getFilesDir(), "proj");
+            File db = new File(dir, "proj.db");
+
+            try (InputStream in = ctx.getAssets().open("proj/proj.db")) {
+                // copy if no file o size changed (version change)
+                if (!db.exists() || db.length() != in.available()) {
+                    dir.mkdirs();// todo - alert for cannot create
+                    File tmp = new File(dir, "proj.db.tmp");
+                    try (OutputStream out = new FileOutputStream(tmp)) {
+                        byte[] buf = new byte[64 * 1024];
+                        int n;
+                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    }
+                    if (!tmp.renameTo(db)) throw new IOException("Can't rename proj.db");
+                }
+            }
+
+            osr.SetPROJSearchPath(dir.getAbsolutePath());
+            gdal.SetConfigOption("PROJ_DATA", dir.getAbsolutePath());
+            gdal.AllRegister();
+            gdal.UseExceptions();
+            osr.UseExceptions();
+        } catch (Exception ex){
+            Log.d("GDAL", "initProj" + ex.getMessage());
+            HyperLog.e("GDAL", ex.toString() );
+        }
     }
 
 
-
-    private void setExceptionHandler() {
+private void setExceptionHandler() {
         ExceptionReporter handler = new ExceptionReporter(getTracker(), Thread.getDefaultUncaughtExceptionHandler(), this);
         StandardExceptionParser exceptionParser =
                 new StandardExceptionParser(getApplicationContext(), null) {
@@ -471,5 +543,24 @@ public class MainApplication extends GISApplication
         builder.setLargeIcon(largeIcon);
         NotificationManager notificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         notificationManager.notify(NOTIFICATION_ID, builder.build());
+    }
+
+    @Override
+    public void loadGdalForLayer(int lId, String filePath) {
+        server.loadGdalForLayer(lId, filePath);
+    }
+
+    @Override
+    public void freeGdalForLayer(int lId) {
+        server.freeGdalForLayer(lId);
+    }
+
+    @Override
+    public GeoEnvelope getGeoTiffEnvelope(int layerId) {
+        Double[] bounds = server.getBounds3857(layerId);
+        GeoEnvelope mExtent = new GeoEnvelope();
+        mExtent.setMin(bounds[0], bounds[1]);
+        mExtent.setMax(bounds[2], bounds[3]);
+        return mExtent;
     }
 }

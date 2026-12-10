@@ -2948,7 +2948,7 @@ public class MapFragment
 
         var panel = mStatusPanel!!.getChildAt(0)
         if (panel == null) {
-            panel = mActivity!!.layoutInflater.inflate(R.layout.status_panel, mStatusPanel, false)
+            panel = mActivity!!.layoutInflater.inflate(com.nextgis.maplibui.R.layout.status_panel, mStatusPanel, false)
             defineTextViews(panel)
             fillTextViews(location)
             mStatusPanel!!.removeAllViews()
@@ -3058,24 +3058,17 @@ public class MapFragment
 
 
     private fun defineTextViews(panel: View) {
-        mStatusSource = panel.findViewById(R.id.tv_source)
-        mStatusAccuracy = panel.findViewById(R.id.tv_accuracy)
-        mStatusSpeed = panel.findViewById(R.id.tv_speed)
-        mStatusAltitude = panel.findViewById(R.id.tv_altitude)
-        mShareButton= panel.findViewById(R.id.button_share)
-        mStatusLatitude = panel.findViewById(R.id.tv_latitude)
-        mStatusLongitude = panel.findViewById(R.id.tv_longitude)
-        mZoom = panel.findViewById(R.id.tv_zoom)
-        if (mZoom != null) mZoom!!.visibility = if (mPreferences!!.getBoolean(
+        mStatusSource = panel.findViewById(com.nextgis.maplibui.R.id.tv_source)
+        mStatusAccuracy = panel.findViewById(com.nextgis.maplibui.R.id.tv_accuracy)
+        mStatusSpeed = panel.findViewById(com.nextgis.maplibui.R.id.tv_speed)
+        mStatusAltitude = panel.findViewById(com.nextgis.maplibui.R.id.tv_altitude)
+        mStatusLatitude = panel.findViewById(com.nextgis.maplibui.R.id.tv_latitude)
+        mStatusLongitude = panel.findViewById(com.nextgis.maplibui.R.id.tv_longitude)
+        mZoom = panel.findViewById(com.nextgis.maplibui.R.id.tv_zoom)
+        if (mZoom != null)
+            mZoom!!.visibility = if (mPreferences!!.getBoolean(
                 AppSettingsConstants.KEY_PREF_SHOW_ZOOM,
-                false
-            )
-        ) View.VISIBLE else View.GONE
-        mShareButton?.setOnClickListener {
-            //onShare()
-            //openInMaps()
-            shareLocation()
-        }
+                false)) View.VISIBLE else View.GONE
     }
 
 
