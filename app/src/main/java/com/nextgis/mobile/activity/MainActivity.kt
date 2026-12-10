@@ -97,6 +97,7 @@ import com.nextgis.maplib.util.MapUtil
 import com.nextgis.maplib.util.NGWUtil
 import com.nextgis.maplib.util.NGWUtil.hasWritePerm
 import com.nextgis.maplib.util.NetworkUtil
+import com.nextgis.maplibui.GISApplication
 import com.nextgis.maplibui.activity.NGActivity
 import com.nextgis.maplibui.api.IChooseLayerResult
 import com.nextgis.maplibui.api.IVectorLayerUI
@@ -1017,20 +1018,15 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
 
                                     if (resourceResult.resource != null &&
                                         resourceResult.resource is LayerWithStyles &&
-
                                         ((resourceResult.resource as LayerWithStyles).formCount > 1 ||
-                                        (resourceResult.resource as LayerWithStyles).styleCount > 1)   ||
-
-                                        (
-                                                //(resourceResult.resource as LayerWithStyles).formCount == 1 &&
-                                                (resourceResult.resource as LayerWithStyles).styleCount == 1)
-
-                                        ){
-                                                        // has many forms and raster or  has raster and form
+                                        (resourceResult.resource as LayerWithStyles).styleCount > 1)   ||                                        (
+                                                (resourceResult.resource as LayerWithStyles).styleCount == 1)){
+                                        // has many forms and raster or  has raster and form
                                             runOnUiThread {
                                                 mapFragment?.changeProgress(false, "")
                                                 showOptionsDialogForLayers(resourceResult.resource as LayerWithStyles,
-                                                    (resourceResult.resource as LayerWithStyles).forms, (resourceResult.resource as LayerWithStyles).styles)
+                                                    (resourceResult.resource as LayerWithStyles).forms,
+                                                    (resourceResult.resource as LayerWithStyles).styles)
                                             }
                                         }
                                     else {
@@ -1078,7 +1074,7 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
                                                     // get first style
                                                     //val connection = layer.getConnection()
                                                     // create tiles url
-                                                    val layerURL = layer.getTMSUrl(0)
+                                                    val layerURL = layer.getTMSUrl()
 
                                                     if (layerURL == null) {
                                                         if (isActivityVisible)
@@ -1181,8 +1177,10 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
         }
     }
 
-    private fun showOptionsDialogForLayers(layerWithStyles: LayerWithStyles, forms: Map<Long, LayerWithStyles.RasterElement>,
+    private fun showOptionsDialogForLayers(layerWithStyles: LayerWithStyles,
+                                           forms: Map<Long, LayerWithStyles.RasterElement>,
                                            rasters: Map<Long, LayerWithStyles.RasterElement>) {
+
         val activity = this
         if (rasters.isEmpty() && forms.isEmpty()) return
 
@@ -1195,14 +1193,32 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
         val content = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
 
         val scroll = ScrollView(activity).apply {
-            addView(
-                content,
-                ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-            )
+            addView(content, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
+
+        var checkboxOffline : CheckBox? = null
+        if (layerWithStyles.type == NGWResourceTypeRasterLayer){
+            // clean raster - may display offline rastr
+
+            content.addView(TextView(activity).apply {
+                setText(com.nextgis.maplibui.R.string.raster_title_offline)
+                textSize = 16f
+                setPadding(pad, pad, pad, pad / 2)
+            })
+
+            checkboxOffline = CheckBox(activity).apply {
+                text = layerWithStyles.name
+                setPadding(pad, pad / 2, pad, pad / 2)
+            }.also {
+                content.addView(
+                    it,
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+
+            Toast.makeText(this, "ddd", Toast.LENGTH_LONG).show()
+        }
+
+
 
         if (rasterEntries.size > 0)
             content.addView(TextView(activity).apply {
@@ -1218,11 +1234,7 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
             }.also {
                 content.addView(
                     it,
-                    LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    )
-                )
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             }
         }
 
@@ -1277,16 +1289,13 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
                     formButtons.add(rb)
                     content.addView(
                         rb,
-                        LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT
-                        )
-                    )
+                        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                 }
                 formButtons.get(0)?.isChecked = true;
             }
 
     }
+        //val checkBoxVal = checkboxOffline
 
         AlertDialog.Builder(activity)
             .setTitle(R.string.action_add_by_url)
@@ -1312,6 +1321,11 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
                 } else
                     if (formResult != null)
                         addVectorLayer(layerWithStyles, formResult.key)
+
+
+                if (checkboxOffline != null && checkboxOffline.isChecked){
+                    addRasterOfflineLayer(layerWithStyles)
+                }
 
                 if (rasterResult.isEmpty() && formResult == null) {
                     return@setPositiveButton // no choose
@@ -1351,6 +1365,38 @@ class MainActivity : NGActivity(), GpsEventListener, IChooseLayerResult,
         newLayer.setMinZoom(GeoConstants.DEFAULT_MIN_ZOOM.toFloat())
         newLayer.setMaxZoom(GeoConstants.DEFAULT_MAX_ZOOM.toFloat())
         mGroupLayer.addLayer(newLayer)
+
+    }
+
+    fun addRasterOfflineLayer(layer: LayerWithStyles){
+
+        if (layer == null)
+            return
+        // get first style
+        val connection = layer.getConnection()
+
+        // geoTIFF
+        // create tiles url
+
+        val layerofflineURL = layer.resourceUrl?.plus("/download")
+
+        try {
+            // startCreate GEOTIFF layer
+            val intent = Intent(this, LayerFillService::class.java)
+            intent.setAction(LayerFillService.ACTION_ADD_TASK)
+            intent.putExtra(LayerFillService.KEY_URI, Uri.parse(layerofflineURL))
+            intent.putExtra(LayerFillService.KEY_NAME, layer.getName() + "_offline")
+            intent.putExtra(LayerFillService.KEY_INPUT_TYPE, LayerFillService.TMS_LAYER)
+            intent.putExtra(LayerFillService.KEY_IS_GEOTIFF, true)
+            intent.putExtra(LayerFillService.KEY_LAYER_GROUP_ID,
+                    ((getApplicationContext() as GISApplication).getMap() as MapDrawable).getId())
+            intent.putExtra(LayerFillService.KEY_TMS_TYPE, GeoConstants.TMSTYPE_GEOTIFF)
+            intent.putExtra(LayerFillService.KEY_ACCOUNT, connection.getName())
+            LayerFillProgressDialogFragment.startFill(intent)
+        } catch (ex: java.lang.Exception) {
+            Log.e(Constants.TAG, ex.toString())
+            HyperLog.v(Constants.TAG, ex.toString())
+        }
 
     }
 
