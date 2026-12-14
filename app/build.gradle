@@ -58,7 +58,7 @@ android {
         compileSdk 37
         targetSdkVersion 37
         versionCode 214
-        versionName '3.4.0'
+        versionName project.property("appVersionName") //'3.4.0'
         //archivesBaseName = "ngmobile-$versionName"
         buildConfigField "String", "SENTRY_DSN", "\"${sentryDsn}\""
 
