@@ -87,8 +87,8 @@
 
     <CheckBoxPreference
         app:iconSpaceReserved="false"
-        android:defaultValue="false"
-        android:key="show_zoom_level"
+        android:defaultValue="true"
+        android:key="show_zoom_level_new"
         android:singleLineTitle="false"
         android:title="@string/show_zoom_level"/>
 

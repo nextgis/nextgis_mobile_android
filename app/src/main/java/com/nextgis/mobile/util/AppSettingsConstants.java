@@ -64,7 +64,7 @@ public interface AppSettingsConstants
     String KEY_PREF_SHOW_MEASURING      = "show_ruler_measuring";
     String KEY_PREF_GA                  = "ga_enabled";
     String KEY_PREF_INTRO               = "app_intro";
-    String KEY_PREF_SHOW_ZOOM           = "show_zoom_level";
+    String KEY_PREF_SHOW_ZOOM           = "show_zoom_level_new";
 
     int FIRSTSTART_DOWNLOADZOOM = 5;
 

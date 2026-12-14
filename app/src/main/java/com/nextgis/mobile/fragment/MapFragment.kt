@@ -1531,7 +1531,7 @@ public class MapFragment
         if (showControls) mScaleRulerLayout!!.visibility = View.VISIBLE
         else mScaleRulerLayout!!.visibility = View.GONE
 
-        showControls = mPreferences!!.getBoolean(AppSettingsConstants.KEY_PREF_SHOW_ZOOM, false)
+        showControls = mPreferences!!.getBoolean(AppSettingsConstants.KEY_PREF_SHOW_ZOOM, true)
         if (showControls) {
 //            mZoomLevel.setVisibility(View.VISIBLE);
             if (mZoom != null) mZoom!!.visibility = View.VISIBLE
