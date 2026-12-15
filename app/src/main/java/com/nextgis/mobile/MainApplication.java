@@ -95,6 +95,7 @@ import static io.sentry.util.FileUtils.readText;
 import androidx.core.app.NotificationCompat;
 
 import org.gdal.gdal.gdal;
+import org.gdal.ogr.ogr;
 import org.gdal.osr.osr;
 
 import fi.iki.elonen.NanoHTTPD;
@@ -157,6 +158,16 @@ public class MainApplication extends GISApplication
         System.loadLibrary("gdalalljni");
 
         gdal.AllRegister();
+
+        ogr.RegisterAll();
+
+        boolean hasKml = ogr.GetDriverByName("KML") != null;
+        boolean hasLibKml = ogr.GetDriverByName("LIBKML") != null;
+
+        Log.d("GDAL", "KML: " + hasKml);
+        Log.d("GDAL", "LIBKML: " + hasLibKml);
+
+
 
         initProj(this);
 

@@ -28,10 +28,14 @@ import static com.nextgis.mobile.fragment.SettingsFragment.REQUEST_NOTIFICATION_
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.os.Bundle;
 
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
+import androidx.fragment.app.FragmentTransaction;
 import androidx.preference.PreferenceManager;
+import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceScreen;
 
 import com.nextgis.maplib.util.AccountUtil;
@@ -93,6 +97,46 @@ public class SettingsActivity
                 break;
         }
         return fragment;
+    }
+
+
+    /**
+     * Override: always tag settings fragments with the default settings tag,
+     * instead of the PreferenceScreen key. This lets NGPreferenceActivity's
+     * OnBackStackChangedListener always find the current settings fragment
+     * and read its title from arguments (PREF_SCREEN_TITLE). Without this,
+     * sub-screen fragments are tagged with the screen key, so the listener
+     * falls back to getTitleString() and the toolbar stays "Settings".
+     */
+    @Override
+    public void replaceSettingsFragment(Bundle args) {
+        FragmentManager fm = getSupportFragmentManager();
+
+        String subScreenKey = null;
+        String tag = getPreferenceSettingsFragmentTag();
+        if (null != args) {
+            subScreenKey = args.getString(PreferenceFragmentCompat.ARG_PREFERENCE_ROOT);
+        }
+
+        NGPreferenceSettingsFragment fragment =
+            (NGPreferenceSettingsFragment) fm.findFragmentByTag(tag);
+        if (null != fragment) {
+            removeListener(fragment);
+        }
+
+        fragment = getNewPreferenceSettingsFragment(subScreenKey);
+        addListener(fragment);
+
+        if (null != args) {
+            fragment.setArguments(args);
+        }
+
+        FragmentTransaction ft = fm.beginTransaction();
+        ft.replace(com.nextgis.maplibui.R.id.setting_fragment, fragment, tag);
+        if (!isMultiPane(this)) {
+            ft.addToBackStack(tag);
+        }
+        ft.commit();
     }
 
 
