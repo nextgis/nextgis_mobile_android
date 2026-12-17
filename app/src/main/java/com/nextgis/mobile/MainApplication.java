@@ -95,7 +95,14 @@ import static io.sentry.util.FileUtils.readText;
 import androidx.core.app.NotificationCompat;
 
 import org.gdal.gdal.gdal;
+import org.gdal.ogr.DataSource;
+import org.gdal.ogr.Driver;
+import org.gdal.ogr.Feature;
+import org.gdal.ogr.Geometry;
+import org.gdal.ogr.Layer;
 import org.gdal.ogr.ogr;
+import org.gdal.ogr.ogrConstants;
+import org.gdal.osr.SpatialReference;
 import org.gdal.osr.osr;
 
 import fi.iki.elonen.NanoHTTPD;

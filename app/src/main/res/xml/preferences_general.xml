@@ -103,4 +103,18 @@
             android:title="@string/compass_keep_screen"/>
     </PreferenceCategory>
 
+    <PreferenceCategory android:title="@string/export_title"
+        android:iconSpaceReserved="false"
+        >
+        <ListPreference
+            app:iconSpaceReserved="false"
+            android:defaultValue="choice"
+            android:entries="@array/export_format"
+            android:entryValues="@array/export_format_val"
+            android:key="export_format"
+            android:title="@string/export_format"
+            android:singleLineTitle="false"
+            />
+    </PreferenceCategory>
+
 </PreferenceScreen>

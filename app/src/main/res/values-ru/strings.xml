@@ -102,11 +102,16 @@
     <string name="compass_title">Компас</string>
     <string name="refresh">Обновить</string>
     <string name="points_for_edit">Точки (можно редактировать)</string>
-    <string name="lines_for_edit">Линии (можно редактировать)</string>
+    <string name="lines_for_edit">Линии (мо]жно редактировать)</string>
     <string name="polygons_for_edit">Полигоны (можно редактировать)</string>
     <string name="press_aback_again">Нажмите назад еще раз для выхода</string>
     <string name="interface_title">Интерфейс</string>
     <string name="theme">Тема</string>
+    <string name="export_title">Экспорт</string>
+    <string name="export_format">Формат экспорта</string>
+    <string name="export_geojson">GeoJSON</string>
+    <string name="export_kml">KML</string>
+    <string name="export_choice">На выбор</string>
     <string name="reset_settings">Сбросить все настройки</string>
     <string name="reset_settings_title">Подтвердить?</string>
     <string name="reset_settings_message">Все слои будут удалены! Будут восстановлены начальные слои.</string>

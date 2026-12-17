@@ -38,4 +38,14 @@
         <item>@string/map_bg_neutral</item>
         <item>@string/map_bg_dark</item>
     </string-array>
+    <string-array name="export_format" translatable="false">
+        <item>@string/export_geojson</item>
+        <item>@string/export_kml</item>
+        <item>@string/export_choice</item>
+    </string-array>
+    <string-array name="export_format_val" translatable="false">
+        <item>geojson</item>
+        <item>kml</item>
+        <item>choice</item>
+    </string-array>
 </resources>

@@ -127,6 +127,9 @@ public class SettingsFragment
                 final ListPreference theme =
                         (ListPreference) findPreference(SettingsConstantsUI.KEY_PREF_THEME);
                 initializeTheme(getActivity(), theme);
+                final ListPreference exportFormat =
+                        (ListPreference) findPreference("export_format");
+                initializeExportFormat(exportFormat);
                 final Preference reset =
                         findPreference(SettingsConstantsUI.KEY_PREF_RESET_SETTINGS);
                 initializeReset(getActivity(), reset);
@@ -228,9 +231,9 @@ public class SettingsFragment
 
     protected static void restoreLayer(Activity activity, CharSequence name) {
         SharedPreferences preferences = android.preference.PreferenceManager.getDefaultSharedPreferences(activity);
-        File defaultPath = activity.getExternalFilesDir(SettingsConstants.KEY_PREF_MAP);
+        File defaultPath = activity.getExternalFilesDir(KEY_PREF_MAP);
         if (defaultPath == null) {
-            defaultPath = new File(activity.getFilesDir(), SettingsConstants.KEY_PREF_MAP);
+            defaultPath = new File(activity.getFilesDir(), KEY_PREF_MAP);
         }
         String mapPath = preferences.getString(SettingsConstants.KEY_PREF_MAP_PATH, defaultPath.getPath());
         String mapName = preferences.getString(SettingsConstantsUI.KEY_PREF_MAP_NAME, "default");
@@ -309,6 +312,27 @@ public class SettingsFragment
                 {
                     activity.startActivity(activity.getIntent());
                     activity.finish();
+                    return true;
+                }
+            });
+        }
+    }
+
+
+    public static void initializeExportFormat(final ListPreference exportFormat)
+    {
+        if (null != exportFormat) {
+            exportFormat.setSummary(exportFormat.getEntry());
+            exportFormat.setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener()
+            {
+                @Override
+                public boolean onPreferenceChange(
+                        Preference preference,
+                        Object newValue)
+                {
+                    preference.setSummary(
+                            exportFormat.getEntries()[
+                                exportFormat.findIndexOfValue((String) newValue)]);
                     return true;
                 }
             });
