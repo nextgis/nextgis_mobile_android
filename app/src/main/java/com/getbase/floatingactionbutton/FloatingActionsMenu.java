@@ -26,6 +26,7 @@ package com.getbase.floatingactionbutton;
 import android.content.Context;
 import android.content.res.TypedArray;
 import android.graphics.Canvas;
+import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.LayerDrawable;
 import android.os.Parcel;
@@ -34,6 +35,7 @@ import androidx.annotation.ColorRes;
 import androidx.annotation.NonNull;
 import android.util.AttributeSet;
 import android.view.ContextThemeWrapper;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
@@ -98,6 +100,18 @@ public class FloatingActionsMenu
         this(context, null);
     }
 
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (!mExpanded && event.getAction() == MotionEvent.ACTION_DOWN) {
+            Rect rect = new Rect();
+            mAddButton.getHitRect(rect);
+            if (!rect.contains((int) event.getX(), (int) event.getY())) {
+                return false;
+            }
+        }
+        return super.dispatchTouchEvent(event);
+    }
 
     public FloatingActionsMenu(
             Context context,
