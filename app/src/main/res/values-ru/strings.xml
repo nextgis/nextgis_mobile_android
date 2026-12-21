@@ -124,6 +124,11 @@
     <string name="pref_sync_notification">Уведомление синхронизации</string>
     <string name="alert_sync_turned_off">Синхронизация данных невозможна, так как она отключена на уровне операционной системы. Включить обратно?</string>
     <string name="alert_sync_title">Синхронизация:</string>
+    <string name="sync_network">Использовать сотовую сеть для синхронизации</string>
+    <string name="sync_network_yes">Да</string>
+    <string name="sync_network_no">Нет</string>
+    <string name="alert_sync_no_wifi">Настройки синхронизации предполагают Wi-Fi соединение, но Wi-Fi нет. Всё равно запустить через сотовую сеть?</string>
+    <string name="alert_sync_start_mobile">Запустить через сотовую сеть</string>
 
     <string name="tap_to_measure">Нажмите на карту для выбора точек</string>
     <string name="permissions">Разрешения</string>
@@ -211,5 +216,6 @@
     <string name="goto_error_out">Координата за границами валидного значения</string>
 
     <string name="send_location">Отправить местоположение</string>
+    <string name="sync_already_inprogress">Синхронизация ещё в процессе</string>
 
 </resources>

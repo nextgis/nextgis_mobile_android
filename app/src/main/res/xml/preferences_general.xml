@@ -47,6 +47,15 @@
             android:title="@string/pref_sync_notification"
             android:singleLineTitle="false"
             />
+        <ListPreference
+            app:iconSpaceReserved="false"
+            android:defaultValue="false"
+            android:entries="@array/sync_network_entry"
+            android:entryValues="@array/sync_network_val"
+            android:key="sync_network"
+            android:title="@string/sync_network"
+            android:singleLineTitle="false"
+            />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/other"

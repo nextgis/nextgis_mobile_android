@@ -124,6 +124,11 @@
     <string name="pref_sync_notification">Show sync notification</string>
     <string name="alert_sync_turned_off">Syncing is turned off in your system settings and currently not possible. Turn back on?</string>
     <string name="alert_sync_title">Sync:</string>
+    <string name="sync_network">Use cellular network for sync</string>
+    <string name="sync_network_yes">Yes</string>
+    <string name="sync_network_no">No</string>
+    <string name="alert_sync_no_wifi">Sync settings assume a Wi-Fi connection, but there is no Wi-Fi. Start sync anyway?</string>
+    <string name="alert_sync_start_mobile">Start via cellular network</string>
     <string name="tap_to_measure">Tap on map to check points</string>
     <string name="permissions">Permissions</string>
 
@@ -202,4 +207,5 @@
     <string name="goto_error_out">Point out on valid values</string>
 
     <string name="send_location">Send location</string>
+    <string name="sync_already_inprogress">Sync still in progress</string>
 </resources>

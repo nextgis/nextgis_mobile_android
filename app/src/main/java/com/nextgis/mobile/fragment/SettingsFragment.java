@@ -86,6 +86,7 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 
 import static com.nextgis.maplib.util.Constants.ATTACHMENTS_NAME_POSTFIX;
@@ -136,6 +137,9 @@ public class SettingsFragment
                 final Preference notify =
                         findPreference(SettingsConstantsUI.KEY_PREF_SHOW_SYNC);
                 initializeNotification(getActivity(), notify);
+                final ListPreference syncNetwork =
+                        (ListPreference) findPreference("sync_network");
+                initializeSyncNetwork(syncNetwork, new WeakReference<Context>(getActivity().getApplication()));
 
                 break;
             case SettingsConstantsUI.ACTION_PREFS_MAP:
@@ -333,6 +337,31 @@ public class SettingsFragment
                     preference.setSummary(
                             exportFormat.getEntries()[
                                 exportFormat.findIndexOfValue((String) newValue)]);
+                    return true;
+                }
+            });
+        }
+    }
+
+    public static void initializeSyncNetwork(final ListPreference syncNetwork, final  WeakReference<Context> appContext)
+    {
+        if (null != syncNetwork) {
+            syncNetwork.setSummary(syncNetwork.getEntry());
+            syncNetwork.setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener()
+            {
+                @Override
+                public boolean onPreferenceChange(
+                        Preference preference,
+                        Object newValue)
+                {
+                    preference.setSummary(
+                            syncNetwork.getEntries()[
+                                syncNetwork.findIndexOfValue((String) newValue)]);
+
+                    if (appContext.get() != null){
+                        ((MainApplication)appContext.get()).resetSyncTime(Boolean.valueOf(String.valueOf(newValue)));
+                    }
+
                     return true;
                 }
             });

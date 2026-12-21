@@ -48,4 +48,12 @@
         <item>kml</item>
         <item>choice</item>
     </string-array>
+    <string-array name="sync_network_entry" translatable="false">
+        <item>@string/sync_network_yes</item>
+        <item>@string/sync_network_no</item>
+    </string-array>
+    <string-array name="sync_network_val" translatable="false">
+        <item>true</item>
+        <item>false</item>
+    </string-array>
 </resources>

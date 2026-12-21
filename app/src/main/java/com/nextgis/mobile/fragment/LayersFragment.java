@@ -38,6 +38,8 @@ import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Point;
 import android.graphics.Typeface;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -47,6 +49,9 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.PopupMenu;
+import androidx.work.NetworkType;
+import androidx.work.WorkInfo;
+import androidx.work.WorkManager;
 
 import android.preference.PreferenceManager;
 import android.text.Html;
@@ -104,6 +109,7 @@ import static com.nextgis.maplib.util.AccountUtil.saveSyncPeriodForAccount;
 import static com.nextgis.maplib.util.Constants.SYNC_NONE;
 import static com.nextgis.maplib.util.Constants.TAG;
 import static com.nextgis.maplibui.GISApplication.getAccountSyncTime;
+import static com.nextgis.maplibui.mapui.SyncAccountWorker.WORKER_ONE_TIME;
 import static com.nextgis.maplibui.mapui.SyncAccountWorker.scheduleOneTime;
 import static com.nextgis.maplibui.mapui.SyncAccountWorker.schedulePeriodic;
 import static com.nextgis.maplibui.util.ConstantsUI.GA_CREATE;
@@ -578,7 +584,7 @@ public class LayersFragment
                 public void onClick(DialogInterface dialog, int which) {
                     long period =  getAccountSyncTime(account,  (GISApplication)context.getApplicationContext());
                     saveSyncPeriodForAccount(context, account.name, period );
-                    schedulePeriodic(context, account.name, period);
+                    schedulePeriodic(context, account.name, period, null);
 
 //                    ContentResolver.setSyncAutomatically(account,
 //                            //"com.nextgis.mobile.provider",
@@ -659,12 +665,9 @@ public class LayersFragment
 
     @Override
     public void onClick(View v) {
-
-
         switch (v.getId()) {
             case R.id.sync:
                 HyperLog.v(Constants.TAG, "onClick sync cliked!");
-
                 try {
                     if (! isSomeToSync())
                         Toast.makeText(v.getContext(), com.nextgis.maplibui.R.string.sync_no_layers, LENGTH_LONG).show();
@@ -672,15 +675,41 @@ public class LayersFragment
                     HyperLog.e("SYNC", ex.getMessage());
                 }
 
+                boolean isRunning = false;
+                try {
+
+                    List<WorkInfo> infos = WorkManager.getInstance(v.getContext())
+                            .getWorkInfosForUniqueWork(WORKER_ONE_TIME)
+                            .get();
+
+                    for (WorkInfo info : infos) {
+                        Log.d("WWR", info.getId() + " " + String.valueOf(info.getState()));
+                    }
+
+
+                    isRunning = WorkManager.getInstance(v.getContext())
+                            .getWorkInfosForUniqueWork(WORKER_ONE_TIME)
+                            .get()
+                            .stream()
+                            .anyMatch(info -> info.getState() == WorkInfo.State.RUNNING);
+                    Log.d("WWR", "isRun = " + isRunning);
+                } catch (Exception ex){
+                    HyperLog.e("SYNC", ex.getMessage());
+                }
+
+                if (isRunning){
+                    Toast.makeText(v.getContext(), R.string.sync_already_inprogress, LENGTH_LONG).show();
+                    return;
+                }
 
                 final SharedPreferences mPreferences = PreferenceManager.getDefaultSharedPreferences(getContext());
-                String base = mPreferences.getString("ngid_url", NGIDUtils.NGID_MY);
+                String base = mPreferences.getString("ngid_ur l", NGIDUtils.NGID_MY);
                 boolean offlineSync = true;  //mPreferences.getBoolean(KEY_PREF_OFFLINE_SYNC_ON, false);
 
                 if (offlineSync || !NGIDUtils.NGID_MY.equals(base)){
                     HyperLog.v(Constants.TAG, "onClick start on-premise sync");
                     //OfflineSyncIntentService.startActionFoo(v.getContext());
-                    SyncAccountWorker.scheduleOneTime(v.getContext());
+                    handleSyncClick(v);
                 } else {
 
                     final Runnable switchRunnable = new Runnable() {
@@ -692,7 +721,7 @@ public class LayersFragment
                                 mPreferences.edit().
                                         putBoolean(KEY_PREF_OFFLINE_SYNC_ON, true).
                                         apply();
-                            SyncAccountWorker.scheduleOneTime(v.getContext());
+                            handleSyncClick(v);
                             //OfflineSyncIntentService.startActionFoo(v.getContext());
                         }
                     };
@@ -703,13 +732,6 @@ public class LayersFragment
                         HyperLog.v(Constants.TAG, "onClick add sync to queue for " + account.name +" account");
                         // attentd - no turned on sync
                         checkAccountForSync(v.getContext(), account);
-
-//                        Bundle settingsBundle = new Bundle();
-//                        settingsBundle.putBoolean(
-//                                ContentResolver.SYNC_EXTRAS_MANUAL, true);
-//                        settingsBundle.putBoolean(
-//                                ContentResolver.SYNC_EXTRAS_EXPEDITED, true);
-//                        ContentResolver.requestSync(account, AUTHORITY, settingsBundle);
                     }
                 }
 
@@ -740,6 +762,58 @@ public class LayersFragment
                 }
 
                 break;
+        }
+    }
+
+    /**
+     * Starts a one-time sync respecting the "sync_network" setting:
+     * true (Yes) allows any network (incl. cellular) - sync starts without network restriction;
+     * false (No) requires a Wi-Fi connection:
+     * - if Wi-Fi is present - sync starts with Wi-Fi (UNMETERED) constraint, no questions asked;
+     * - if no Wi-Fi - asks the user whether to start via cellular network:
+     *   "yes" - sync starts without network restriction; "no" - sync is not started.
+     */
+    private void handleSyncClick(View v) {
+        final Context context = v.getContext();
+        final Activity activity = getActivity();
+        final SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+
+        // respect "sync_network" setting: true (Yes) allows any network (incl. cellular);
+        // false (No) requires an unmetered network - i.e. Wi-Fi only
+        boolean wifiOnlySync = !"true".equals(
+                prefs.getString(SyncAccountWorker.KEY_SYNC_NETWORK, "false"));
+
+        if (!wifiOnlySync) {
+            // setting allows cellular - start sync without network restriction
+            scheduleOneTime(context);
+            return;
+        }
+
+        ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+        NetworkInfo wifiInfo = cm != null ? cm.getNetworkInfo(ConnectivityManager.TYPE_WIFI) : null;
+        boolean wifiConnected = wifiInfo != null && wifiInfo.isConnected();
+
+        if (wifiConnected) {
+            // Wi-Fi is present - start sync with Wi-Fi constraint, no questions asked
+            SyncAccountWorker.scheduleOneTime(context, NetworkType.UNMETERED);
+        } else if (activity != null) {
+            // no Wi-Fi - ask the user whether to start sync via cellular network
+            AlertDialog.Builder builder = new AlertDialog.Builder(activity);
+            builder.setTitle(activity.getString(R.string.alert_sync_title));
+            builder.setMessage(activity.getString(R.string.alert_sync_no_wifi));
+            builder.setPositiveButton(activity.getString(com.nextgis.maplibui.R.string.yes),
+                    new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            // user agreed - start sync without network restriction
+                            scheduleOneTime(context);
+                        }
+            });
+            builder.setNegativeButton(activity.getString(com.nextgis.maplibui.R.string.no), null);
+            builder.show();
+        } else {
+            // no activity to show the alert - sync is not started
+            HyperLog.e("SYNC", "handleSyncClick: activity is null for Wi-Fi alert");
         }
     }
 
