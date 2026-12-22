@@ -110,7 +110,7 @@
     <string name="export_title">Export</string>
     <string name="export_format">Export format</string>
     <string name="export_geojson">GeoJSON</string>
-    <string name="export_kml">KML</string>
+    <string name="export_kml">KML/KMZ</string>
     <string name="export_choice">Choose</string>
     <string name="reset_settings">Reset to defaults</string>
     <string name="reset_settings_title">Confirm?</string>
