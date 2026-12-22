@@ -576,9 +576,13 @@ private void setExceptionHandler() {
     @Override
     public GeoEnvelope getGeoTiffEnvelope(int layerId) {
         Double[] bounds = server.getBounds3857(layerId);
-        GeoEnvelope mExtent = new GeoEnvelope();
-        mExtent.setMin(bounds[0], bounds[1]);
-        mExtent.setMax(bounds[2], bounds[3]);
-        return mExtent;
+        if (bounds != null && bounds.length >3 &&
+                bounds[0] != null && bounds[1] != null && bounds[2] != null && bounds[3] != null ) {
+            GeoEnvelope mExtent = new GeoEnvelope();
+            mExtent.setMin(bounds[0], bounds[1]);
+            mExtent.setMax(bounds[2], bounds[3]);
+            return mExtent;
+        } else
+             return null;
     }
 }
