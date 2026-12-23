@@ -441,8 +441,12 @@ public class MapFragment
     }
 
     override fun loadLayersLite(){
-        val allLayers = mMapRef.get()!!.getAllLayers()
-        mMapRef.get()!!.map!!.loadLayersToMaplibreMapLite(allLayers, false)
+        val mapRef = mMapRef.get()
+        val map = mapRef?.map
+        if (map != null) {
+            val allLayers = mMapRef.get()!!.getAllLayers()
+            mMapRef.get()!!.map!!.loadLayersToMaplibreMapLite(allLayers, false)
+        }
     }
 
     override fun getLongLongClickProcesses(): Boolean {
@@ -2803,7 +2807,9 @@ public class MapFragment
                 }
                 //set select action mode
                 //mMapRef.get()!!.postInvalidate()
-            } else if (!mRulerOverlay!!.isMeasuring) hideOverlayPoint()
+            } else
+                if (mRulerOverlay != null && !mRulerOverlay!!.isMeasuring)
+                    hideOverlayPoint()
         }
     }
 
