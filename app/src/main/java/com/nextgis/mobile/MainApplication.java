@@ -198,27 +198,43 @@ public class MainApplication extends GISApplication
             File db = new File(dir, "proj.db");
 
             try (InputStream in = ctx.getAssets().open("proj/proj.db")) {
-                // copy if no file o size changed (version change)
+
+                // Copy if file doesn't exist or its size has changed
                 if (!db.exists() || db.length() != in.available()) {
-                    dir.mkdirs();// todo - alert for cannot create
+
+                    if (!dir.exists() && !dir.mkdirs()) {
+                        throw new IOException("Can't create PROJ directory");
+                    }
+
                     File tmp = new File(dir, "proj.db.tmp");
+
                     try (OutputStream out = new FileOutputStream(tmp)) {
                         byte[] buf = new byte[64 * 1024];
                         int n;
-                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+
+                        while ((n = in.read(buf)) != -1) {
+                            out.write(buf, 0, n);
+                        }
                     }
-                    if (!tmp.renameTo(db)) throw new IOException("Can't rename proj.db");
+
+                    if (!tmp.renameTo(db)) {
+                        throw new IOException("Can't rename proj.db");
+                    }
                 }
             }
 
+            // Configure PROJ
             osr.SetPROJSearchPath(dir.getAbsolutePath());
             gdal.SetConfigOption("PROJ_DATA", dir.getAbsolutePath());
+
+            // Initialize GDAL
             gdal.AllRegister();
             gdal.UseExceptions();
             osr.UseExceptions();
-        } catch (Exception ex){
-            Log.d("GDAL", "initProj" + ex.getMessage());
-            HyperLog.e("GDAL", ex.toString() );
+
+        } catch (Exception ex) {
+            Log.e("GDAL", "initProj", ex);
+            HyperLog.e("GDAL", ex.toString());
         }
     }
 
